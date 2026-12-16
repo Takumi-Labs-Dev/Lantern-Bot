@@ -1,10 +1,11 @@
 'use strict';
 
 const { evaluate } = require('./monitor');
-const { boardEmbed, alertMessage } = require('./messages');
+const { boardMessage, alertMessage, withoutArt } = require('./messages');
 
 const MAX_PENDING = 50;
 const UNKNOWN_MESSAGE = 10008; // Discord error: the board message was deleted
+const MISSING_PERMISSIONS = 50013; // Discord error: not allowed in this channel
 
 /** Runs one check cycle: ask Docker, decide, alert, update the board. */
 function createWatcher({ config, store, client, listContainers }) {
@@ -21,7 +22,10 @@ function createWatcher({ config, store, client, listContainers }) {
       dockerFailures = 0;
       const result = evaluate(state.services, containers, { ...config, now });
       state.services = result.services;
+      // Alerts still waiting to be sent are dropped if their container is gone.
+      state.pending = state.pending.filter((e) => !e.name || Object.hasOwn(result.services, e.name));
       state.pending.push(...result.events);
+      state.checkedAt = now;
     } catch (error) {
       console.error('Docker check failed:', error.message);
       // Same patience as for containers, so a slow boot doesn't ping.
@@ -44,7 +48,8 @@ function createWatcher({ config, store, client, listContainers }) {
     try {
       const channel = await client.channels.fetch(config.alertChannelId);
       while (state.pending.length) {
-        await channel.send(alertMessage(state.pending[0], config.ownerId));
+        const message = alertMessage(state.pending[0], config.ownerId);
+        await withArt(message, (payload) => channel.send(payload));
         state.pending.shift();
         store.save(state);
       }
@@ -56,19 +61,32 @@ function createWatcher({ config, store, client, listContainers }) {
   async function updateBoard(now) {
     try {
       const channel = await client.channels.fetch(config.statusChannelId);
-      const payload = { embeds: [boardEmbed(state, now)] };
+      const payload = boardMessage(state, now);
       if (state.boardMessageId) {
         try {
-          await channel.messages.edit(state.boardMessageId, payload);
+          // `attachments: []` swaps out the old picture instead of stacking them.
+          await withArt(payload, (p) => channel.messages.edit(state.boardMessageId, { ...p, attachments: [] }));
           return;
         } catch (error) {
           if (error.code !== UNKNOWN_MESSAGE) throw error;
         }
       }
-      const message = await channel.send(payload);
+      const message = await withArt(payload, (p) => channel.send(p));
       state.boardMessageId = message.id;
     } catch (error) {
       console.error('Could not update the status board:', error.message);
+    }
+  }
+
+  // Without the Attach Files permission, still deliver the message, just plainer.
+  async function withArt(payload, deliver) {
+    try {
+      return await deliver(payload);
+    } catch (error) {
+      if (error.code !== MISSING_PERMISSIONS) throw error;
+      const plain = await deliver(withoutArt(payload));
+      console.warn('No pictures: give Lantern the Attach Files permission in that channel.');
+      return plain;
     }
   }
 
@@ -78,16 +96,7 @@ function createWatcher({ config, store, client, listContainers }) {
     return running;
   }
 
-  /** Drops a removed or retired service from the list. */
-  async function forget(name) {
-    await running;
-    if (!Object.hasOwn(state.services, name)) return false;
-    delete state.services[name];
-    store.save(state);
-    return true;
-  }
-
-  return { tick, forget, state };
+  return { tick, state };
 }
 
 module.exports = { createWatcher };

@@ -35,6 +35,15 @@ function Ask-Token {
     }
 }
 
+function Ask-Password {
+    while ($true) {
+        $secure = Read-Host 'Choose a password for the dashboard page (8 or more characters, hidden)' -AsSecureString
+        $v = [Net.NetworkCredential]::new('', $secure).Password
+        if ($v.Length -ge 8 -and $v -eq $v.Trim() -and -not $v.Contains("'")) { return $v }
+        Say "  Use at least 8 characters, with no ' and no spaces at either end." Yellow
+    }
+}
+
 Say ''
 Say '  LANTERN' Yellow
 Say ''
@@ -76,6 +85,17 @@ if ($setup) {
     }
     [IO.File]::WriteAllLines($envFile, $lines)
     Say 'Settings saved.' Green
+}
+
+# Also runs for settings saved before the dashboard existed.
+if (-not (Select-String -LiteralPath $envFile -Pattern '^\s*DASHBOARD_PASSWORD\s*=\s*\S' -Quiet)) {
+    Say ''
+    $password = Ask-Password
+    $lines = @([IO.File]::ReadAllLines($envFile) | Where-Object { $_ -notmatch '^\s*DASHBOARD_PASSWORD\s*=' })
+    # Single quotes stop Docker from reading $ and # as anything special.
+    $lines += "DASHBOARD_PASSWORD='$password'"
+    [IO.File]::WriteAllLines($envFile, [string[]]$lines)
+    Say 'Password saved. To change it later, delete the DASHBOARD_PASSWORD line in .env and run this again.' Green
 }
 
 docker info *> $null
@@ -121,10 +141,13 @@ if ($logs -match 'invalid token') {
 } elseif ($logs -match 'Missing Access|Missing Permissions|Unknown Channel') {
     Say 'Lantern is on, but it cannot post in your channel.' Yellow
     Say 'Check the channel ID, and in Discord: Edit Channel > Permissions > add Lantern and allow'
-    Say 'View Channel, Send Messages, Embed Links, Read Message History.'
+    Say 'View Channel, Send Messages, Embed Links, Attach Files, Read Message History.'
 } elseif ($logs -match 'Could not update the status board|Docker check failed') {
     Say 'Lantern is on, but something is not right yet. Send this to Claude:' Yellow
     Say $logs
+} elseif ($logs -match 'No pictures') {
+    Say 'Lantern is lit, but without pictures.' Yellow
+    Say 'In Discord: Edit Channel > Permissions > add Lantern and allow Attach Files.'
 } elseif ($logs -match 'lit as') {
     Say 'Lantern is lit! Check your status channel in Discord.' Green
     Say 'You can close this window. Lantern keeps running.'

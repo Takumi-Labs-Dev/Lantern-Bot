@@ -12,7 +12,7 @@ async function main() {
   const config = loadConfig();
   const client = new Client({ intents: [GatewayIntentBits.Guilds] });
   const watcher = createWatcher({ config, store: createStore(config.dataDir), client, listContainers });
-  const server = startWeb();
+  const server = startWeb({ password: config.dashboardPassword, watcher });
   let timer;
 
   async function cycle() {

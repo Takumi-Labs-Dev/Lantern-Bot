@@ -29,8 +29,10 @@ test('containers already stopped at first sight do not ping', () => {
   assert.deepStrictEqual(run([[dead], [dead], [dead]]), [[], [], []]);
 });
 
-test('a removed container counts as down', () => {
-  assert.deepStrictEqual(run([[box()], [], []]), [[], [], ['down']]);
+test('a removed container is dropped without a ping', () => {
+  assert.deepStrictEqual(run([[box()], [], []]), [[], [], []]);
+  const before = evaluate({}, [box()], { now: 0, downAfter: 2, restartLimit: 3 }).services;
+  assert.deepStrictEqual(evaluate(before, [], { now: 1, downAfter: 2, restartLimit: 3 }).services, {});
 });
 
 test('detects a restart loop and recovers after the window', () => {

@@ -55,7 +55,10 @@ test('end to end: fake Docker API, fake Discord, alerts survive an outage', asyn
   watcher = make(); // restart Lantern while the alert is still queued
   online = true;
   await watcher.tick();
-  assert.match(sent.at(-1).content, /<@42>.*kage.*gone dark/);
+  const alert = sent.find((m) => m.content);
+  assert.match(alert.content, /<@42>.*kage/);
+  assert.strictEqual(alert.embeds[0].title, 'A house has gone dark');
+  assert.strictEqual(alert.files[0].name, 'alert-down.png');
   assert.strictEqual(watcher.state.pending.length, 0);
   assert.ok(edits >= 1);
 });

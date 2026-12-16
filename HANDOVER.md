@@ -4,7 +4,7 @@ Copy everything below the line into a new Claude session.
 
 ---
 
-You are taking over **Lantern**, a Discord bot by **Takumi Labs** (I go by 匠 ¦ Takumi). Repo: https://github.com/Takumi-Labs-Dev/Lantern-Bot. The first half is built. Your job is the second half.
+You are taking over **Lantern**, a Discord bot by **Takumi Labs** (I go by 匠 ¦ Takumi). Repo: https://github.com/Takumi-Labs-Dev/Lantern-Bot. The core, embeds, pixel art and dashboard are built. Your job is what is left.
 
 ## How I like to work
 - Mentor-style, incremental build: complete runnable code with explanations.
@@ -24,25 +24,24 @@ Node 22, CommonJS, discord.js 14, built-in `http` and `fetch`, `node --test`, Do
 - `src/docker.js` read-only Docker API client (skips Lantern's own compose project)
 - `src/monitor.js` pure state logic: up, starting, down, looping, unhealthy
 - `src/watcher.js` check cycle, alert queue, status board message
-- `src/messages.js` board embed and alert text
-- `src/commands.js` `/status`, `/forget` (owner only)
+- `src/messages.js` board and alert embeds with pictures
+- `src/commands.js` `/status` (owner only)
 - `src/store.js` atomic JSON persistence
-- `src/web.js` placeholder page and `/health` on port 8787
+- `src/web.js`, `src/auth.js`, `src/public/` password-protected village dashboard and `/health` on port 8787
+- `assets/` pixel art, drawn by `tools/make_art.py`; `docs/` screenshots from `tools/screenshots.js`
 - `docker-compose.yml` Lantern plus `tecnativa/docker-socket-proxy` (CONTAINERS=1, POST=0)
 
 ## Done
-Container watching, debounced alerts that ping me, recovery messages, self-editing status board, queued alerts across outages, `/status`, `/forget`, optional `HEARTBEAT_URL` ping, setup guide in README, 7 passing tests.
+Container watching, debounced alerts that ping me, recovery messages, self-editing status board, queued alerts across outages, `/status`, removed containers leaving the list silently, embeds with pixel art, the village dashboard with login, optional `HEARTBEAT_URL` ping, setup guide in README, 14 passing tests.
 
 ## Not yet verified
-The tests use a fake Docker API and a fake Discord. The Docker image has **never been built or run** (the build machine could not pull images), and the bot has never connected to real Discord. **Start by walking me through the README setup and fixing whatever breaks.** Then confirm: stop one bot's container, see the ping within about a minute, start it, see the recovery.
+The tests use a fake Docker API and a fake Discord. Version 0.1 has run on my laptop and posted its board. The 0.2 changes (embeds with pictures, dashboard, new password prompt in `start-lantern.bat`) have **not** been built in Docker or run on Windows or real Discord. **Start by checking those with me.** Then confirm: stop one bot's container, see the ping within about a minute, start it, see the recovery.
 
 ## To build, in this order
-1. **Pixel village dashboard** replacing the placeholder in `src/web.js`: password login (`DASHBOARD_PASSWORD` in `.env`, constant-time check, HttpOnly SameSite=Strict session cookie, rate-limited attempts; refuse to serve data if unset). One house per container, lit / flickering / dark by state, with name, detail and time since. Auto-refresh, works on a phone, no CDN needed.
-2. **History** of state changes, shown on the dashboard (SQLite, or keep JSON if it stays small).
-3. **`/logs name`** (last lines, ephemeral, owner only, truncated to Discord's limit, secrets redacted) and **`/restart name`** (owner only, confirm button). Restart needs write access through the proxy: enable only what restart requires (check the proxy's `ALLOW_RESTARTS` docs; do not just set POST=1). If you add a restart button on the dashboard, protect it against CSRF.
-4. **Bot heartbeats**: `POST /beat/:name` with a shared secret; alert when a bot that has sent beats goes quiet. Give me the small snippet to add to my other bots, and the compose networking so they can reach Lantern. This catches frozen bots and, if needed, bots not running in Docker.
-5. **Pixel assets**: lighthouse keeper avatar, houses, banner. Give me image generation prompts (I use Gemini) with exact sizes and filenames, plus placeholders until the art exists.
-6. Optional: a small Windows PowerShell helper that reports laptop CPU, disk and battery to Lantern (a container cannot read these accurately).
+1. **History** of state changes, shown on the dashboard (SQLite, or keep JSON if it stays small).
+2. **`/logs name`** (last lines, ephemeral, owner only, truncated to Discord's limit, secrets redacted) and **`/restart name`** (owner only, confirm button). Restart needs write access through the proxy: enable only what restart requires (check the proxy's `ALLOW_RESTARTS` docs; do not just set POST=1). If you add a restart button on the dashboard, protect it against CSRF.
+3. **Bot heartbeats**: `POST /beat/:name` with a shared secret; alert when a bot that has sent beats goes quiet. Give me the small snippet to add to my other bots, and the compose networking so they can reach Lantern.
+4. Optional: a small Windows PowerShell helper that reports laptop CPU, disk and battery to Lantern (a container cannot read these accurately).
 
 ## Rules to keep
 - Owner-only for every command; never log or display tokens. Docker inspect output contains other bots' environment variables, so never send raw API responses to Discord or the browser.
