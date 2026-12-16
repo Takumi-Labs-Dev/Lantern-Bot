@@ -11,7 +11,6 @@ const LOOP_WINDOW_MS = 10 * 60 * 1000;
 const BAD = new Set(['down', 'looping', 'unhealthy']);
 
 function observe(container) {
-  if (!container) return { state: 'down', detail: 'container was removed' };
   if (container.status === 'running') {
     if (container.health === 'unhealthy') return { state: 'unhealthy', detail: 'health check is failing' };
     if (container.health === 'starting') return { state: 'starting', detail: 'starting up' };
@@ -22,33 +21,34 @@ function observe(container) {
 }
 
 /**
+ * A container that no longer exists is left out of the result, so removed ones
+ * disappear from the board without a ping.
+ *
  * @param {Object} services  saved state keyed by container name (not mutated)
  * @param {Array} containers current containers from Docker
  * @returns {{services: Object, events: Array}}
  */
 function evaluate(services, containers, { now, downAfter, restartLimit, ignore = [] }) {
-  const current = new Map(containers.map((c) => [c.name, c]));
-  const names = new Set([...Object.keys(services), ...current.keys()]);
   const next = {};
   const events = [];
 
-  for (const name of names) {
+  for (const container of containers) {
+    const { name } = container;
     if (ignore.includes(name)) continue;
 
-    const container = current.get(name);
     const before = services[name];
     let { state, detail } = observe(container);
 
     // Restart loop detection. A new container id means it was recreated, so
     // its restart counter starts again.
-    const sameContainer = before && container && before.id === container.id;
+    const sameContainer = before && before.id === container.id;
     let restarts = (before?.restarts ?? []).filter((t) => now - t < LOOP_WINDOW_MS);
     if (sameContainer) {
       const added = Math.min(container.restartCount - before.restartCount, restartLimit);
       for (let i = 0; i < added; i++) restarts.push(now);
     }
     restarts = restarts.slice(-restartLimit);
-    if (container && restarts.length >= restartLimit) {
+    if (restarts.length >= restartLimit) {
       state = 'looping';
       detail = 'keeps restarting';
     }
@@ -75,11 +75,11 @@ function evaluate(services, containers, { now, downAfter, restartLimit, ignore =
     }
 
     next[name] = {
-      id: container?.id ?? before?.id ?? null,
+      id: container.id,
       state: shown,
       detail: shown === state ? detail : before.detail,
       since: before && before.state === shown ? before.since : now,
-      restartCount: container?.restartCount ?? before?.restartCount ?? 0,
+      restartCount: container.restartCount,
       restarts,
       failures,
       alerted,

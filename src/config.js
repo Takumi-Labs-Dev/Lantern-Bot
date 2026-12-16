@@ -33,6 +33,7 @@ function loadConfig(env = process.env) {
     dockerApi: (env.DOCKER_API || 'http://docker-proxy:2375').replace(/\/+$/, ''),
     dataDir: env.DATA_DIR || './data',
     heartbeatUrl: (env.HEARTBEAT_URL || '').trim() || null,
+    dashboardPassword: (env.DASHBOARD_PASSWORD || '').trim() || null,
   };
 }
 
