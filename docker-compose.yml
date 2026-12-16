@@ -1,0 +1,45 @@
+name: lantern
+
+services:
+  # Gives Lantern read-only access to Docker. Only this container touches the
+  # Docker socket, and it refuses anything that would change a container.
+  docker-proxy:
+    image: tecnativa/docker-socket-proxy:v0.4.2
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1
+      POST: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - docker-api
+
+  lantern:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      - docker-proxy
+    env_file: .env
+    environment:
+      DOCKER_API: http://docker-proxy:2375
+      DATA_DIR: /app/data
+    ports:
+      - "${WEB_PORT:-8787}:8787"
+    volumes:
+      - lantern-data:/app/data
+    networks:
+      - docker-api
+      - outside
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8787/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+networks:
+  docker-api:
+    internal: true
+  outside:
+
+volumes:
+  lantern-data:

@@ -1,0 +1,16 @@
+{
+  "name": "lantern-bot",
+  "version": "0.1.0",
+  "description": "Lantern, a cozy lighthouse keeper that watches your Docker containers. By Takumi Labs.",
+  "private": true,
+  "type": "commonjs",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "discord.js": "^14.28.1"
+  }
+}
