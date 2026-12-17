@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="assets/avatar.png" width="128" alt="The Lantern keeper">
+  <img src="assets/avatar.png" width="128" alt="Lantern, a smiling little lantern">
 </p>
 
 <h1 align="center">🏮 Lantern</h1>
 
 <p align="center">A cozy lighthouse keeper that watches the Docker containers on your spare laptop. By <b>Takumi Labs</b>.</p>
 
-![A lit village at night](assets/banner-calm.png)
+![Lantern in the keeper's room, with the lighthouse out the window](assets/banner.png)
 
 ## What it does
 
